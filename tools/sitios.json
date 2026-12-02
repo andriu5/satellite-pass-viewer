@@ -1,0 +1,10 @@
+{
+  "_nota": "Sitios de observación públicos. No agregar nunca la casa ni otro lugar privado. alt_m sobre el nivel del mar. obstaculos: sectores de azimut (en sentido horario, de az_desde a az_hasta) tapados hasta el_hasta grados.",
+  "concon": {
+    "nombre": "Dunas de Concón (FF47fb)",
+    "lat": -32.948,
+    "lon": -71.5625,
+    "alt_m": 30,
+    "obstaculos": []
+  }
+}

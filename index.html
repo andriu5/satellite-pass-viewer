@@ -1,0 +1,129 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Visor de pasos</title>
+<style>
+:root {
+  --bg: #070b16;
+  --panel: #10172a;
+  --panel-2: #172038;
+  --line: #24304f;
+  --text: #e6ebf5;
+  --muted: #8d99b5;
+  --accent: #feca57;
+  --ok: #1dd1a1;
+  --warn: #ff9f43;
+  --bad: #ff6b6b;
+  --mono: ui-monospace, "Cascadia Mono", Consolas, monospace;
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; height: 100%; background: var(--bg); color: var(--text);
+  font: 14px/1.4 system-ui, "Segoe UI", sans-serif; }
+body.rojo { filter: sepia(1) saturate(6) hue-rotate(-50deg) brightness(0.75); }
+.app { display: grid; grid-template-columns: minmax(0, 1fr) 380px; gap: 12px; height: 100%; padding: 12px; }
+.cielo { position: relative; display: flex; align-items: center; justify-content: center; min-height: 0; }
+canvas { display: block; cursor: crosshair; }
+.panel { overflow-y: auto; display: flex; flex-direction: column; gap: 10px; min-height: 0; }
+.caja { background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 10px 12px; }
+.caja h2 { margin: 0 0 8px; font-size: 12px; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); }
+.reloj { display: flex; justify-content: space-between; align-items: baseline; }
+.reloj .hora { font: 600 28px var(--mono); }
+.reloj .utc { color: var(--muted); font-family: var(--mono); }
+.modo { display: inline-block; padding: 1px 8px; border-radius: 10px; font-size: 12px; font-weight: 600; }
+.modo.vivo { background: #0f3d33; color: var(--ok); }
+.modo.sim { background: #3d2a0f; color: var(--warn); }
+.aviso { background: #3a1418; border: 1px solid #6b2229; color: #ffc2c2; border-radius: 8px; padding: 8px 12px; }
+.fila { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; }
+button, select { background: var(--panel-2); color: var(--text); border: 1px solid var(--line); border-radius: 6px;
+  padding: 5px 9px; font: inherit; cursor: pointer; }
+button:hover, select:hover { border-color: #3b4a73; }
+button.activo { background: #2a3b66; border-color: #4a64a8; }
+input[type=range] { width: 100%; }
+label.chk { display: inline-flex; gap: 5px; align-items: center; color: var(--muted); cursor: pointer; }
+.grande { font: 600 22px var(--mono); }
+.estado { font-size: 16px; font-weight: 600; margin: 4px 0 8px; }
+.datos { display: grid; grid-template-columns: auto 1fr; gap: 2px 12px; font-family: var(--mono); font-size: 13px; }
+.datos dt { color: var(--muted); font-family: system-ui, sans-serif; }
+.datos dd { margin: 0; }
+.check { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+.check li { display: grid; grid-template-columns: 18px 1fr; gap: 6px; }
+.check input { margin-top: 3px; }
+code.cmd { display: block; background: #0b1020; border: 1px solid var(--line); border-radius: 6px; padding: 6px 8px;
+  font: 12px var(--mono); white-space: pre-wrap; word-break: break-all; margin-top: 4px; }
+table { width: 100%; border-collapse: collapse; font-size: 13px; }
+th { text-align: left; color: var(--muted); font-weight: 500; padding: 3px 4px; border-bottom: 1px solid var(--line); }
+td { padding: 3px 4px; font-family: var(--mono); font-size: 12px; border-bottom: 1px solid #182240; }
+tbody tr { cursor: pointer; }
+tbody tr:hover { background: var(--panel-2); }
+tr.ahora td { color: var(--ok); }
+.punto { display: inline-block; width: 9px; height: 9px; border-radius: 50%; margin-right: 5px; }
+.muted { color: var(--muted); }
+.pie { color: var(--muted); font-size: 12px; }
+@media (max-width: 900px) {
+  .app { grid-template-columns: 1fr; height: auto; }
+  .panel { overflow: visible; }
+}
+</style>
+</head>
+<body>
+<div class="app">
+  <main class="cielo" id="cielo"><canvas id="lienzo" aria-label="Cielo desde el sitio"></canvas></main>
+  <aside class="panel">
+    <div class="aviso" id="aviso" hidden></div>
+
+    <section class="caja">
+      <div class="reloj">
+        <span class="hora" id="hora">--:--:--</span>
+        <span class="modo vivo" id="modo">EN VIVO</span>
+      </div>
+      <div class="utc" id="utc"></div>
+      <div class="fila" style="margin-top:8px">
+        <button id="b-vivo" class="activo">En vivo</button>
+        <button id="b-pausa">Pausa</button>
+        <select id="vel" aria-label="Velocidad de simulación">
+          <option value="1">×1</option><option value="10">×10</option>
+          <option value="60" selected>×60</option><option value="300">×300</option>
+        </select>
+        <button id="b-prox">Próximo paso</button>
+      </div>
+      <input type="range" id="barra" min="0" max="1000" value="0" aria-label="Tiempo">
+      <div class="fila">
+        <label class="chk"><input type="checkbox" id="c-cielo"> Mirando hacia arriba (E a la izquierda)</label>
+        <label class="chk"><input type="checkbox" id="c-rojo"> Modo rojo</label>
+      </div>
+    </section>
+
+    <section class="caja">
+      <h2>Satélite</h2>
+      <select id="sat" aria-label="Satélite"></select>
+      <div class="estado" id="estado"></div>
+      <dl class="datos" id="datos"></dl>
+    </section>
+
+    <section class="caja">
+      <h2 id="t-check">Checklist del paso</h2>
+      <ul class="check" id="check"></ul>
+    </section>
+
+    <section class="caja">
+      <h2>Próximos pasos</h2>
+      <table>
+        <thead><tr><th>Satélite</th><th>Inicio</th><th>Máx</th><th>Rumbo</th><th>Libres</th></tr></thead>
+        <tbody id="pasos"></tbody>
+      </table>
+    </section>
+
+    <p class="pie" id="pie"></p>
+  </aside>
+</div>
+<script src="datos_paso.js"></script>
+<script src="cielo.js"></script>
+<script src="vendor/astronomy.browser.min.js"></script>
+<!-- Con internet: TLE frescos y SGP4 en el navegador (en_vivo.js carga visor.js al terminar).
+     Sin internet, satellite.js no carga y el visor usa datos_paso.js tal cual. -->
+<script src="https://cdn.jsdelivr.net/npm/satellite.js@5.0.0/dist/satellite.min.js"></script>
+<script src="en_vivo.js"></script>
+</body>
+</html>
